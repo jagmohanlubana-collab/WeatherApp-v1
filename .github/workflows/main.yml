@@ -1,0 +1,51 @@
+name: Build Punjab Mausam APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. ਕੋਡ ਡਾਊਨਲੋਡ ਕਰੋ (Checkout)
+        uses: actions/checkout@v4
+
+      - name: 2. Java 17 ਸੈੱਟਅੱਪ ਕਰੋ
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 3. Android SDK ਸੈੱਟਅੱਪ ਕਰੋ
+        uses: android-actions/setup-android@v3
+
+      - name: 4. Gradle 8.7 ਸੈੱਟਅੱਪ ਕਰੋ
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: 5. APK ਫਾਈਲ ਬਣਾਓ (Build Debug APK)
+        run: |
+          if [ -f "settings.gradle" ]; then
+            gradle assembleDebug
+          elif [ -f "PunjabMausam/settings.gradle" ]; then
+            cd PunjabMausam
+            gradle assembleDebug
+          elif [ -f "PunjabMausam_AndroidApp.zip" ]; then
+            unzip -o PunjabMausam_AndroidApp.zip
+            cd PunjabMausam
+            gradle assembleDebug
+          else
+            echo "ਪ੍ਰੋਜੈਕਟ ਫਾਈਲਾਂ ਨਹੀਂ ਮਿਲੀਆਂ! ਕਿਰਪਾ ਕਰਕੇ PunjabMausam ਫੋਲਡਰ ਜਾਂ PunjabMausam_AndroidApp.zip ਅੱਪਲੋਡ ਕਰੋ।"
+            exit 1
+          fi
+
+      - name: 6. ਤਿਆਰ APK ਅੱਪਲੋਡ ਕਰੋ (Upload APK Artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: PunjabMausam-APK
+          path: "**/app/build/outputs/apk/debug/*.apk"
+          if-no-files-found: error
