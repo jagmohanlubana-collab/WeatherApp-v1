@@ -1,0 +1,59 @@
+name: Build Punjab Mausam APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. ਕੋਡ ਡਾਊਨਲੋਡ ਕਰੋ (Checkout)
+        uses: actions/checkout@v4
+
+      - name: 2. Java 17 ਸੈੱਟਅੱਪ ਕਰੋ
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 3. Android SDK ਲਾਇਸੈਂਸ ਮਨਜ਼ੂਰ ਕਰੋ
+        run: |
+          SDKMANAGER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools" -name sdkmanager 2>/dev/null | head -n 1)
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: 4. Gradle 8.7 ਸੈੱਟਅੱਪ ਕਰੋ
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: 5. APK ਫਾਈਲ ਬਣਾਓ (Build Debug APK)
+        run: |
+          if [ -f "settings.gradle" ]; then
+            gradle assembleDebug
+          elif [ -f "PunjabMausam/settings.gradle" ]; then
+            cd PunjabMausam
+            gradle assembleDebug
+          else
+            ZIP_FILE=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+            if [ -z "$ZIP_FILE" ]; then
+              echo "❌ ਕੋਈ Android ਪ੍ਰੋਜੈਕਟ ਜਾਂ ZIP ਫਾਈਲ ਨਹੀਂ ਮਿਲੀ!"
+              exit 1
+            fi
+            mkdir -p extracted_project
+            unzip -o "$ZIP_FILE" -d extracted_project
+            SETTINGS_FILE=$(find extracted_project -maxdepth 3 -name "settings.gradle" | head -n 1)
+            cd "$(dirname "$SETTINGS_FILE")"
+            gradle assembleDebug
+          fi
+
+      - name: 6. ਤਿਆਰ APK ਅੱਪਲੋਡ ਕਰੋ (Upload APK Artifact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: PunjabMausam-APK
+          path: "**/app/build/outputs/apk/debug/*.apk"
+          if-no-files-found: error
